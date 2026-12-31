@@ -1,0 +1,7 @@
+# Correction & Reproducibility Notice (2026-12-31)
+
+Following an internal reproducibility audit of *GAC: Noise-Aware Adaptive Mixing for Hybrid SFT-RL Post-Training* (`arXiv:2605.26184`, EMNLP 2026 Main):
+
+1. **Replacement of Illustrative Figures (`assets/`)**: The previous `assets/metrics_grid.png` and `assets/dynamics_grid.png` were illustrative synthetic curves generated offline rather than exported training logs from the original 7B runs. They have been **removed** and replaced with 100% measured, SHA-256-verifiable evaluation progressions from our open `GAC-Qwen3.5-4B` checkpoint suite (`assets/measured_progression.png` and `assets/release_audit_profile.png`), backed directly by `model_release/gac_qwen35_4b/EVAL_RESULTS.json` (4,447 tasks x 3 decoding seeds = 13,341 generations). The corresponding arXiv v3 revision (`arXiv:2605.26184v3`) mirrors this replacement and discloses the errata transparently.
+2. **Disagreement Proxy Normalization (`gac/controller.py`)**: Added an optional `z_norm_delta_g2: bool = False` argument to `AdaptiveMuController` so users can choose either the default raw-coefficient proxy (used in our released `GAC-Qwen3.5-4B` runs and existing unit tests) or the within-batch z-normalized coefficient proxy described in Eq. (10) of the paper.
+3. **Documentation Accuracy**: Clarified the `+3.8 pp over HPT` AMC benchmark scope and aligned mathematical/statistical errata with `arXiv:2605.26184v3`.

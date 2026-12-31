@@ -109,6 +109,7 @@ class AdaptiveMuController:
         mu_change_cap: float = 0.01,
         trim_ratio_sft: float = 0.1,
         delta_g2_cap_ratio: float = 0.0,
+        z_norm_delta_g2: bool = False,
         eps: float = 1e-8,
     ) -> None:
         self.ema_beta = ema_beta
@@ -122,6 +123,7 @@ class AdaptiveMuController:
         self.eps = eps
         self.trim_ratio_sft = trim_ratio_sft
         self.delta_g2_cap_ratio = delta_g2_cap_ratio
+        self.z_norm_delta_g2 = z_norm_delta_g2
 
         # EMA statistics; initialised lazily on the first update.
         self.ema_delta_g2: Optional[float] = None
@@ -275,7 +277,21 @@ class AdaptiveMuController:
             if rl_sel.any():
                 g_r_token[rl_sel] = -advantages[rl_sel]
 
-            delta_token = g_s_token - g_r_token
+            if self.z_norm_delta_g2:
+                # Optional within-batch response-masked z-normalization (paper Eq. 10).
+                s_mean = masked_mean(g_s_token, action_mask)
+                s_std = torch.sqrt(self._masked_var(g_s_token, action_mask) + self.eps)
+                g_s_eff = (g_s_token - s_mean) / s_std
+                if rl_sel.any():
+                    r_mean = masked_mean(g_r_token[rl_sel], action_mask[rl_sel])
+                    r_std = torch.sqrt(self._masked_var(g_r_token[rl_sel], action_mask[rl_sel]) + self.eps)
+                    g_r_eff = torch.zeros_like(g_r_token)
+                    g_r_eff[rl_sel] = (g_r_token[rl_sel] - r_mean) / r_std
+                else:
+                    g_r_eff = g_r_token
+                delta_token = g_s_eff - g_r_eff
+            else:
+                delta_token = g_s_token - g_r_token
             var_seq = masked_mean(delta_token * delta_token, action_mask, axis=-1)
             delta_g2 = torch.mean(var_seq).item()
 
